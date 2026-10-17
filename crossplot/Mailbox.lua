@@ -35,6 +35,13 @@ function Mailbox:send(key, value)
     return true
 end
 
+---Discards any queued and stored value for a destination.
+---@param key string
+function Mailbox:clear(key)
+    self.outbox[key] = nil
+    self.slot_store:free(key)
+end
+
 ---Delivers at most one queued value per destination whose slot is free.
 function Mailbox:process()
     DebugMessage("In Mailbox:process()")
