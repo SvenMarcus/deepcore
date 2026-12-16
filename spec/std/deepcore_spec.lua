@@ -10,6 +10,17 @@ describe("DeepCore", function()
         return context_capture
     end
 
+    local function define_listener()
+        local listener = {received = 0}
+        package.loaded["spec/test-plugins/a-listener/init"] = {
+            subscriptions = {{event = "MY_EVENT", handler = "on_event"}},
+            init = function()
+                return {on_event = function() listener.received = listener.received + 1 end}
+            end
+        }
+        return listener
+    end
+
     local require_utilities = require("spec.require_utilities")
     local eaw_env = require("spec.eaw_env")
 
@@ -32,6 +43,7 @@ describe("DeepCore", function()
         package.loaded["std/deepcore"] = nil
         package.loaded["crossplot/crossplot"] = nil
         package.loaded["spec/test-plugins/plugin-stub/init"] = nil
+        package.loaded["spec/test-plugins/a-listener/init"] = nil
 
         collectgarbage("collect")
     end)
@@ -63,6 +75,21 @@ describe("DeepCore", function()
             }
 
             assert.spy(init_spy).was.called_with(preloaded_plugin, context)
+        end)
+
+        it("should subscribe configured listeners to events", function()
+            local listener = define_listener()
+
+            local deepcore_instance = deepcore:galactic {
+                plugins = {},
+                listeners = {"a-listener"},
+                plugin_folder = "spec/test-plugins",
+                context = {}
+            }
+            crossplot:publish_local("MY_EVENT")
+            deepcore_instance:update()
+
+            assert.are.equal(1, listener.received)
         end)
 
         it("should initialize crossplot:galactic", function()
@@ -187,6 +214,21 @@ describe("DeepCore", function()
             assert.spy(init_spy).was.called_with(preloaded_plugin, context)
         end)
 
+        it("should subscribe configured listeners to events", function()
+            local listener = define_listener()
+
+            local deepcore_instance = deepcore:game_object {
+                plugins = {},
+                listeners = {"a-listener"},
+                plugin_folder = "spec/test-plugins",
+                context = {}
+            }
+            crossplot:publish_local("MY_EVENT")
+            deepcore_instance:update()
+
+            assert.are.equal(1, listener.received)
+        end)
+
         it("should initialize crossplot:game_object", function()
             require("deepcore/crossplot/crossplot")
             spy.on(_G.crossplot, "game_object")
@@ -262,6 +304,21 @@ describe("DeepCore", function()
             }
 
             assert.spy(init_spy).was.called_with(preloaded_plugin, context)
+        end)
+
+        it("should subscribe configured listeners to events", function()
+            local listener = define_listener()
+
+            local deepcore_instance = deepcore:gamescoring {
+                plugins = {},
+                listeners = {"a-listener"},
+                plugin_folder = "spec/test-plugins",
+                context = {}
+            }
+            crossplot:publish_local("MY_EVENT")
+            deepcore_instance:update()
+
+            assert.are.equal(1, listener.received)
         end)
 
         it("should initialize crossplot:main", function()

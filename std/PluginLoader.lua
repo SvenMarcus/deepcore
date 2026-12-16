@@ -17,6 +17,7 @@
 --*****************************************************************************
 
 require("deepcore/std/class")
+require("deepcore/crossplot/crossplot")
 
 ---@class PluginLoader
 PluginLoader = class()
@@ -30,7 +31,8 @@ function PluginLoader:new(ctx, plugin_folder)
 end
 
 ---@param plugin_list string[] @(Optional) A table with plugin folder names
-function PluginLoader:load(plugin_list)
+---@param listener_list string[] @(Optional) A table with listener folder names. Listeners are loaded after all plugins
+function PluginLoader:load(plugin_list, listener_list)
     if not plugin_list then
         plugin_list = require(self.plugin_folder .. "/InstalledPlugins")
     end
@@ -39,6 +41,10 @@ function PluginLoader:load(plugin_list)
     -- Plugin lists are ordered, so keep the order chosen by the author.
     for _, plugin_name in ipairs(plugin_list) do
         self:load_plugin(plugin_name, unresolved_plugins)
+    end
+
+    for _, listener_name in ipairs(listener_list or {}) do
+        self:load_plugin(listener_name, unresolved_plugins, true)
     end
 
     DebugMessage("Loaded %s plugins", tostring(table.getn(self.plugin_containers)))
@@ -53,7 +59,8 @@ function PluginLoader:get_planet_dependent_plugin_containers()
 end
 
 ---@private
-function PluginLoader:load_plugin(plugin_name, unresolved_plugins)
+---@param is_listener? boolean Listeners only subscribe to events and are never updated
+function PluginLoader:load_plugin(plugin_name, unresolved_plugins, is_listener)
     if unresolved_plugins[plugin_name] then
         error("Cyclic Dependency!")
         return
@@ -65,6 +72,10 @@ function PluginLoader:load_plugin(plugin_name, unresolved_plugins)
 
     unresolved_plugins[plugin_name] = true
     local plugin_def = require(self.plugin_folder .. "/" .. plugin_name .. "/init")
+
+    if is_listener and plugin_def.target then
+        error("Listener " .. plugin_name .. " must not define a target")
+    end
 
     local loaded_dependencies = {}
     if plugin_def.dependencies and table.getn(plugin_def.dependencies) > 0 then
@@ -79,16 +90,34 @@ function PluginLoader:load_plugin(plugin_name, unresolved_plugins)
     end
 
     self.loaded_plugins[plugin_name] = plugin_def:init(self.context, unpack(loaded_dependencies))
+    self:subscribe_handlers(plugin_name, plugin_def.subscriptions, self.loaded_plugins[plugin_name])
+
     local container = {
         target = plugin_def.target,
         plugin = self.loaded_plugins[plugin_name]
     }
 
-    if plugin_def.requires_planets then
-        table.insert(self.planet_dependent_plugin_containers, container)
-    else
-        table.insert(self.plugin_containers, container)
+    -- Listeners are not part of the update cycle
+    if not is_listener then
+        if plugin_def.requires_planets then
+            table.insert(self.planet_dependent_plugin_containers, container)
+        else
+            table.insert(self.plugin_containers, container)
+        end
     end
 
     unresolved_plugins[plugin_name] = nil
+end
+
+---@private
+function PluginLoader:subscribe_handlers(plugin_name, subscriptions, instance)
+    for _, subscription in ipairs(subscriptions or {}) do
+        local handler = instance[subscription.handler]
+        if handler == nil then
+            error(plugin_name .. " has no handler " .. tostring(subscription.handler)
+                .. " for event " .. tostring(subscription.event))
+        end
+
+        crossplot:subscribe(subscription.event, handler, instance)
+    end
 end

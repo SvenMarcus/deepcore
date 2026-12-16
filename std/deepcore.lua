@@ -5,7 +5,7 @@ require("deepcore/galaxy/GalacticConquest")
 
 deepcore = {}
 
----@param config table Galactic DeepCore configuration, including optional required_initial_route_sources startup listener group names
+---@param config table Galactic DeepCore configuration, including optional listeners (plugin-like definitions that only subscribe to events) and required_initial_route_sources startup listener group names
 function deepcore:galactic(config)
     if not config.plugin_folder then
         error("Missing mandatory setting plugin_folder")
@@ -15,7 +15,7 @@ function deepcore:galactic(config)
     local plugin_loader = PluginLoader(context, config.plugin_folder)
     crossplot:galactic("galactic-core")
     context.galactic_conquest = GalacticConquest(config.planet_factory)
-    plugin_loader:load(config.plugins)
+    plugin_loader:load(config.plugins, config.listeners)
     -- Announce the complete listener list only after every plugin is loaded.
     crossplot:submit_initial_routes(config.required_initial_route_sources or {"galactic-core"})
 
@@ -38,7 +38,7 @@ function deepcore:game_object(config)
 
     local plugin_loader = PluginLoader(config.context, config.plugin_folder)
     crossplot:game_object()
-    plugin_loader:load(config.plugins)
+    plugin_loader:load(config.plugins, config.listeners)
 
     return {
         plugin_containers = plugin_loader:get_plugin_containers(),
@@ -57,7 +57,7 @@ function deepcore:gamescoring(config)
 
     local plugin_loader = PluginLoader(config.context, config.plugin_folder)
     crossplot:main()
-    plugin_loader:load(config.plugins)
+    plugin_loader:load(config.plugins, config.listeners)
 
     return {
         plugin_containers = plugin_loader:get_plugin_containers(),
