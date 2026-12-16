@@ -23,6 +23,14 @@ require("deepcore/crossplot/Mailbox")
 ---@class KeyValueStoreBasedEventBus
 KeyValueStoreBasedEventBus = class()
 
+---@private
+function KeyValueStoreBasedEventBus.notify_subscribers(subscribers, event_name, args)
+	local observable = subscribers[event_name]
+	if observable then
+		observable:notify(unpack(args))
+	end
+end
+
 ---@param name string
 ---@param mailbox Mailbox
 ---@param initial_route_source? string Startup listener group represented by this endpoint; omit to register routes immediately
@@ -148,10 +156,7 @@ function KeyValueStoreBasedEventBus:process_local_events()
 	self.pending_local_events = {}
 
 	for _, event in ipairs(events) do
-		local subscribers = self.subscribers[event.event_name]
-		if subscribers then
-			subscribers:notify(unpack(event.args))
-		end
+		KeyValueStoreBasedEventBus.notify_subscribers(self.subscribers, event.event_name, event.args)
 	end
 end
 
@@ -165,12 +170,7 @@ function KeyValueStoreBasedEventBus:process_notifications()
 		return
 	end
 
-	local subscribers = self.subscribers[notification.event_name]
-	if not subscribers then
-		return
-	end
-
-	subscribers:notify(unpack(notification.args))
+	KeyValueStoreBasedEventBus.notify_subscribers(self.subscribers, notification.event_name, notification.args)
 end
 
 function KeyValueStoreBasedEventBus:update()
@@ -444,7 +444,7 @@ function MainKeyValueStoreBasedEventBus:publish_to_local_subscribers(event_name,
 	end
 
 	DebugMessage("Publishing %s to local subscribers", tostring(event_name))
-	subscribers:notify(unpack(arg_table))
+	KeyValueStoreBasedEventBus.notify_subscribers(self.local_subscribers, event_name, arg_table)
 end
 
 function MainKeyValueStoreBasedEventBus:update()

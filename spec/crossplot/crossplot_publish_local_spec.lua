@@ -117,4 +117,34 @@ describe("crossplot publish_local", function()
 
         assert.spy(listener).was.called_with("arg")
     end)
+
+    it("should deliver local and global events to the same subscriber", function()
+        local received = {}
+        crossplot:subscribe("my-event", function(value)
+            table.insert(received, value)
+        end)
+
+        crossplot:publish_local("my-event", "local")
+        crossplot:publish("my-event", "global")
+        run_update_cycle()
+        run_update_cycle()
+
+        assert.are.same({"local", "global"}, received)
+    end)
+
+    it("should deliver local and global events to the same subscriber on the main bus", function()
+        crossplot.__instance = nil
+        crossplot:main()
+        local received = {}
+        crossplot:subscribe("my-event", function(value)
+            table.insert(received, value)
+        end)
+
+        crossplot:publish_local("my-event", "local")
+        crossplot:update()
+        crossplot:publish("my-event", "global")
+        crossplot:update()
+
+        assert.are.same({"local", "global"}, received)
+    end)
 end)
