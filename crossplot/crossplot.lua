@@ -131,6 +131,17 @@ function crossplot:publish(event_name, ...)
 	self.__instance:publish(event_name, unpack(arg))
 end
 
+---Publish an event to the subscribers of the current plot only. Delivered on the next update.
+---@param event_name string
+function crossplot:publish_local(event_name, ...)
+	if not self.__instance then
+		DebugMessage("crossplot has not been initialized in this plot")
+		return
+	end
+
+	self.__instance:publish_local(event_name, unpack(arg))
+end
+
 function crossplot:update()
 	if not self.__instance then
 		DebugMessage("crossplot has not been initialized in this plot")
