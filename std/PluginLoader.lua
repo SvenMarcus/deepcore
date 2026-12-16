@@ -31,7 +31,7 @@ function PluginLoader:new(ctx, plugin_folder)
 end
 
 ---@param plugin_list string[] @(Optional) A table with plugin folder names
----@param listener_list string[] @(Optional) A table with listener folder names. Listeners are loaded after all plugins
+---@param listener_list string[] @(Optional) A table with listener folder names. Defaults to the optional InstalledListeners file. Listeners are loaded after all plugins
 function PluginLoader:load(plugin_list, listener_list)
     if not plugin_list then
         plugin_list = require(self.plugin_folder .. "/InstalledPlugins")
@@ -43,11 +43,29 @@ function PluginLoader:load(plugin_list, listener_list)
         self:load_plugin(plugin_name, unresolved_plugins)
     end
 
-    for _, listener_name in ipairs(listener_list or {}) do
+    listener_list = listener_list or self:load_installed_listeners()
+    for _, listener_name in ipairs(listener_list) do
         self:load_plugin(listener_name, unresolved_plugins, true)
     end
 
     DebugMessage("Loaded %s plugins", tostring(table.getn(self.plugin_containers)))
+end
+
+---Unlike InstalledPlugins, InstalledListeners is optional.
+---@private
+---@return string[]
+function PluginLoader:load_installed_listeners()
+    local module_path = self.plugin_folder .. "/InstalledListeners"
+    local success, result = pcall(require, module_path)
+    if success then
+        return result
+    end
+
+    if string.find(tostring(result), "module '" .. module_path .. "' not found", 1, true) then
+        return {}
+    end
+
+    error(result, 0)
 end
 
 function PluginLoader:get_plugin_containers()

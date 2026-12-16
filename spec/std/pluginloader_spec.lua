@@ -272,4 +272,47 @@ describe("PluginLoader", function()
             assert.has_error(function() plugin_loader:load({}, {"a-listener"}) end)
         end)
     end)
+
+    describe("When loading listeners without providing a listener list", function()
+        before_each(function()
+            require("deepcore/crossplot/crossplot")
+            crossplot:galactic()
+        end)
+
+        after_each(function()
+            package.loaded["spec/test-listeners/InstalledListeners"] = nil
+            package.loaded["spec/test-listeners/installed-listener/init"] = nil
+            package.loaded["spec/test-broken-listeners/InstalledListeners"] = nil
+        end)
+
+        it("should load listeners from InstalledListeners", function()
+            plugin_loader = PluginLoader(context, "spec/test-listeners")
+
+            plugin_loader:load({})
+            crossplot:publish_local("MY_EVENT")
+            crossplot:update()
+
+            assert.are.equal(1, context.received)
+        end)
+
+        it("should load no listeners when the folder has no InstalledListeners", function()
+            assert.has_no.errors(function() plugin_loader:load({"plugin-stub"}) end)
+        end)
+
+        it("should not load InstalledListeners when an explicit list is given", function()
+            plugin_loader = PluginLoader(context, "spec/test-listeners")
+
+            plugin_loader:load({}, {})
+            crossplot:publish_local("MY_EVENT")
+            crossplot:update()
+
+            assert.is_nil(context.received)
+        end)
+
+        it("should raise errors thrown by InstalledListeners", function()
+            plugin_loader = PluginLoader(context, "spec/test-broken-listeners")
+
+            assert.has_error(function() plugin_loader:load({}) end)
+        end)
+    end)
 end)
