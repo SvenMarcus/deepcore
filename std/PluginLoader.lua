@@ -19,9 +19,26 @@
 require("deepcore/std/class")
 require("deepcore/crossplot/crossplot")
 
+---@class DeepCoreEventSubscription
+---@field event string
+---@field handler string Method name on the plugin or listener instance
+
+---@class DeepCoreListenerDefinition
+---@field dependencies? string[]
+---@field subscriptions? DeepCoreEventSubscription[]
+---@field story_flags? StoryFlagSubscription[]
+---@field init fun(self: DeepCoreListenerDefinition, context: table, ...: any): table
+
+---@class DeepCorePluginDefinition: DeepCoreListenerDefinition
+---@field target (fun(): boolean) | DeepCoreCallableTarget
+---@field requires_planets? boolean
+
 ---@class PluginLoader
 PluginLoader = class()
 
+---@param ctx table?
+---@param plugin_folder string
+---@param services? DeepCoreServices
 function PluginLoader:new(ctx, plugin_folder, services)
     self.plugin_folder = plugin_folder
     self.loaded_plugins = {}
@@ -137,6 +154,9 @@ function PluginLoader:load_plugin(plugin_name, unresolved_plugins, is_listener)
 end
 
 ---@private
+---@param plugin_name string
+---@param subscriptions? StoryFlagSubscription[]
+---@param instance table
 function PluginLoader:subscribe_story_flags(plugin_name, subscriptions, instance)
     for _, subscription in ipairs(subscriptions or {}) do
         local handler = instance[subscription.handler]

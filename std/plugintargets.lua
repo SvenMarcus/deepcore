@@ -30,6 +30,21 @@ function PluginTargets.interval(seconds)
     )
 end
 
+---@class DeepCoreCallableTarget
+---@operator call: boolean
+
+---@class DeepCoreInitializableTarget: DeepCoreCallableTarget
+---@field initialize fun(self: DeepCoreInitializableTarget, services: DeepCoreServices)
+
+---@class StoryFlagTarget: DeepCoreInitializableTarget
+---@field flag_name string
+---@field player? PlayerObject
+---@field router? StoryFlagRouter
+---@field entry? StoryFlagEntry
+
+---@param flag_name string
+---@param player? PlayerObject Defaults to the local player
+---@return StoryFlagTarget
 function PluginTargets.story_flag(flag_name, player)
     return setmetatable(
         {flag_name = flag_name, player = player or Find_Player("local")},

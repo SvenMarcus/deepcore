@@ -7,7 +7,15 @@ require("deepcore/galaxy/GalacticConquest")
 
 deepcore = {}
 
----@param config table Galactic DeepCore configuration, including optional listeners (plugin-like definitions that only subscribe to events) and required_initial_route_sources startup listener group names
+---@class DeepCoreConfig
+---@field plugin_folder string
+---@field plugins? string[] Defaults to InstalledPlugins
+---@field listeners? string[] Defaults to InstalledListeners when available
+---@field context? table
+---@field planet_factory? function
+---@field required_initial_route_sources? string[] Galactic startup listener groups
+
+---@param config DeepCoreConfig
 function deepcore:galactic(config)
     if not config.plugin_folder then
         error("Missing mandatory setting plugin_folder")
@@ -37,6 +45,7 @@ function deepcore:galactic(config)
     }
 end
 
+---@param config DeepCoreConfig
 function deepcore:game_object(config)
     if not config.plugin_folder then
         error("Missing mandatory setting plugin_folder")
@@ -60,6 +69,7 @@ function deepcore:game_object(config)
     }
 end
 
+---@param config DeepCoreConfig
 function deepcore:gamescoring(config)
     if not config.plugin_folder then
         error("Missing mandatory setting plugin_folder")

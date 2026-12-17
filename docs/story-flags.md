@@ -8,12 +8,14 @@ may therefore be indistinguishable.
 A plugin can use a story flag as its update target:
 
 ```lua
-return {
+---@type DeepCorePluginDefinition
+local definition = {
     target = PluginTargets.story_flag("MISSION_WON", Find_Player("Empire")),
     init = function(self, context)
         return MissionPlugin(context)
     end
 }
+return definition
 ```
 
 The player is optional and defaults to `Find_Player("local")`. Targets are for
@@ -22,7 +24,8 @@ use by the DeepCore update cycle, not for calling independently.
 Plugins and listeners can also declare handlers for multiple flags:
 
 ```lua
-return {
+---@type DeepCoreListenerDefinition
+local definition = {
     story_flags = {
         {flag = "MISSION_WON", handler = "on_win", player = Find_Player("Empire")},
         {flag = "MISSION_LOST", handler = "on_loss"}
@@ -31,6 +34,7 @@ return {
         return MissionListener(context)
     end
 }
+return definition
 ```
 
 Handlers are methods on the returned instance and receive that instance as
