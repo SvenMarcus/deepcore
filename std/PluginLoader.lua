@@ -29,8 +29,15 @@ require("deepcore/crossplot/crossplot")
 ---@field story_flags? StoryFlagSubscription[]
 ---@field init fun(self: DeepCoreListenerDefinition, context: table, ...: any): table
 
+---@alias DeepCoreTarget (fun(): boolean) | DeepCoreCallableTarget
+
+---@class DeepCoreTargetHandler
+---@field target DeepCoreTarget
+---@field handler string Method name on the plugin instance
+
 ---@class DeepCorePluginDefinition: DeepCoreListenerDefinition
----@field target (fun(): boolean) | DeepCoreCallableTarget
+---@field target? DeepCoreTarget Legacy single target, calls update
+---@field targets? DeepCoreTarget | DeepCoreTargetHandler[] Single target calls update
 ---@field requires_planets? boolean
 
 ---@class PluginLoader
@@ -110,8 +117,12 @@ function PluginLoader:load_plugin(plugin_name, unresolved_plugins, is_listener)
     unresolved_plugins[plugin_name] = true
     local plugin_def = require(self.plugin_folder .. "/" .. plugin_name .. "/init")
 
-    if is_listener and plugin_def.target then
+    if is_listener and (plugin_def.target ~= nil or plugin_def.targets ~= nil) then
         error("Listener " .. plugin_name .. " must not define a target")
+    end
+
+    if plugin_def.target ~= nil and plugin_def.targets ~= nil then
+        error("Plugin " .. plugin_name .. " must not define both target and targets")
     end
 
     local loaded_dependencies = {}
@@ -130,27 +141,58 @@ function PluginLoader:load_plugin(plugin_name, unresolved_plugins, is_listener)
     self:subscribe_handlers(plugin_name, plugin_def.subscriptions, self.loaded_plugins[plugin_name])
     self:subscribe_story_flags(plugin_name, plugin_def.story_flags, self.loaded_plugins[plugin_name])
 
-    if type(plugin_def.target) == "table" and plugin_def.target.initialize
-        and not self.initialized_targets[plugin_def.target] then
-        plugin_def.target:initialize(self.services)
-        self.initialized_targets[plugin_def.target] = true
-    end
-
-    local container = {
-        target = plugin_def.target,
-        plugin = self.loaded_plugins[plugin_name]
-    }
-
     -- Listeners are not part of the update cycle
     if not is_listener then
-        if plugin_def.requires_planets then
-            table.insert(self.planet_dependent_plugin_containers, container)
+        if plugin_def.targets == nil then
+            self:add_target(plugin_name, plugin_def.target, nil, plugin_def.requires_planets)
+        elseif type(plugin_def.targets) == "function"
+            or (type(plugin_def.targets) == "table"
+                and type(getmetatable(plugin_def.targets)) == "table"
+                and type(getmetatable(plugin_def.targets).__call) == "function") then
+            self:add_target(plugin_name, plugin_def.targets, "update", plugin_def.requires_planets)
         else
-            table.insert(self.plugin_containers, container)
+            if type(plugin_def.targets) ~= "table" or #plugin_def.targets == 0 then
+                error("Plugin " .. plugin_name .. " must define at least one target")
+            end
+            for _, item in ipairs(plugin_def.targets) do
+                if type(item) ~= "table" or type(item.handler) ~= "string" then
+                    error("Plugin " .. plugin_name .. " has an invalid target handler")
+                end
+                self:add_target(plugin_name, item.target, item.handler, plugin_def.requires_planets)
+            end
         end
     end
 
     unresolved_plugins[plugin_name] = nil
+end
+
+---@private
+function PluginLoader:add_target(plugin_name, target, handler_name, requires_planets)
+    if handler_name then
+        local metatable = type(target) == "table" and getmetatable(target)
+        if type(target) ~= "function" and not (type(metatable) == "table"
+            and type(metatable.__call) == "function") then
+            error("Plugin " .. plugin_name .. " has an invalid target for " .. handler_name)
+        end
+    end
+
+    local instance = self.loaded_plugins[plugin_name]
+    local handler = handler_name and instance and instance[handler_name]
+    if handler_name and type(handler) ~= "function" then
+        error("Plugin " .. plugin_name .. " has no handler " .. handler_name)
+    end
+
+    if type(target) == "table" and target.initialize and not self.initialized_targets[target] then
+        target:initialize(self.services)
+        self.initialized_targets[target] = true
+    end
+
+    local container = {target = target, plugin = instance, handler = handler}
+    if requires_planets then
+        table.insert(self.planet_dependent_plugin_containers, container)
+    else
+        table.insert(self.plugin_containers, container)
+    end
 end
 
 ---@private

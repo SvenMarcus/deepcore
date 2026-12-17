@@ -18,6 +18,8 @@ local definition = {
 return definition
 ```
 
+For multiple update targets and methods, see [plugin targets](plugin-targets.md).
+
 The player is optional and defaults to `Find_Player("local")`. Targets are for
 use by the DeepCore update cycle, not for calling independently.
 
