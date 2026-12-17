@@ -22,12 +22,14 @@ require("deepcore/crossplot/crossplot")
 ---@class PluginLoader
 PluginLoader = class()
 
-function PluginLoader:new(ctx, plugin_folder)
+function PluginLoader:new(ctx, plugin_folder, services)
     self.plugin_folder = plugin_folder
     self.loaded_plugins = {}
     self.plugin_containers = {}
     self.planet_dependent_plugin_containers = {}
     self.context = ctx or {}
+    self.services = services or {}
+    self.initialized_targets = {}
 end
 
 ---@param plugin_list string[] @(Optional) A table with plugin folder names
@@ -109,6 +111,13 @@ function PluginLoader:load_plugin(plugin_name, unresolved_plugins, is_listener)
 
     self.loaded_plugins[plugin_name] = plugin_def:init(self.context, unpack(loaded_dependencies))
     self:subscribe_handlers(plugin_name, plugin_def.subscriptions, self.loaded_plugins[plugin_name])
+    self:subscribe_story_flags(plugin_name, plugin_def.story_flags, self.loaded_plugins[plugin_name])
+
+    if type(plugin_def.target) == "table" and plugin_def.target.initialize
+        and not self.initialized_targets[plugin_def.target] then
+        plugin_def.target:initialize(self.services)
+        self.initialized_targets[plugin_def.target] = true
+    end
 
     local container = {
         target = plugin_def.target,
@@ -125,6 +134,23 @@ function PluginLoader:load_plugin(plugin_name, unresolved_plugins, is_listener)
     end
 
     unresolved_plugins[plugin_name] = nil
+end
+
+---@private
+function PluginLoader:subscribe_story_flags(plugin_name, subscriptions, instance)
+    for _, subscription in ipairs(subscriptions or {}) do
+        local handler = instance[subscription.handler]
+        if type(handler) ~= "function" then
+            error(plugin_name .. " has no handler " .. tostring(subscription.handler)
+                .. " for story flag " .. tostring(subscription.flag))
+        end
+        self.services.story_flags:subscribe(
+            subscription.player or Find_Player("local"),
+            subscription.flag,
+            instance,
+            handler
+        )
+    end
 end
 
 ---@private

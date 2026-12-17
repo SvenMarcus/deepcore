@@ -34,8 +34,17 @@ function PluginTargets.story_flag(flag_name, player)
     return setmetatable(
         {flag_name = flag_name, player = player or Find_Player("local")},
         {
+            __index = {
+                initialize = function(t, services)
+                    if t.router and t.router ~= services.story_flags then
+                        error("Story flag target already belongs to another DeepCore instance")
+                    end
+                    t.router = services.story_flags
+                    t.entry = t.router:watch(t.player, t.flag_name)
+                end
+            },
             __call = function(t)
-                return Check_Story_Flag(t.player, t.flag_name, nil, true)
+                return t.entry.active
             end
         }
     )
