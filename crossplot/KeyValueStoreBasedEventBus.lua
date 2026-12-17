@@ -23,6 +23,14 @@ require("deepcore/crossplot/Mailbox")
 ---@class KeyValueStoreBasedEventBus
 KeyValueStoreBasedEventBus = class()
 
+---@private
+function KeyValueStoreBasedEventBus.notify_subscribers(subscribers, event_name, args)
+	local observable = subscribers[event_name]
+	if observable then
+		observable:notify(unpack(args))
+	end
+end
+
 ---@param name string
 ---@param mailbox Mailbox
 ---@param initial_route_source? string Startup listener group represented by this endpoint; omit to register routes immediately
@@ -36,6 +44,9 @@ function KeyValueStoreBasedEventBus:new(name, mailbox, initial_route_source)
 
 	---@type table<string, boolean>
 	self.reported_events = {}
+
+	---@type {event_name: string, args: table}[]
+	self.pending_local_events = {}
 end
 
 ---@param event_name string
@@ -131,6 +142,24 @@ function KeyValueStoreBasedEventBus:publish(event_name, ...)
 	})
 end
 
+---Queues an event for the subscribers of this environment only. It is delivered on the next update.
+---@param event_name string
+---@param ... any
+function KeyValueStoreBasedEventBus:publish_local(event_name, ...)
+	table.insert(self.pending_local_events, { event_name = event_name, args = arg })
+end
+
+---@private
+function KeyValueStoreBasedEventBus:process_local_events()
+	-- Events published by listeners during delivery wait for the next update.
+	local events = self.pending_local_events
+	self.pending_local_events = {}
+
+	for _, event in ipairs(events) do
+		KeyValueStoreBasedEventBus.notify_subscribers(self.subscribers, event.event_name, event.args)
+	end
+end
+
 ---@private
 function KeyValueStoreBasedEventBus:process_notifications()
 	local notification = self.mailbox:receive("busid:" .. self.name .. ":notify")
@@ -141,15 +170,11 @@ function KeyValueStoreBasedEventBus:process_notifications()
 		return
 	end
 
-	local subscribers = self.subscribers[notification.event_name]
-	if not subscribers then
-		return
-	end
-
-	subscribers:notify(unpack(notification.args))
+	KeyValueStoreBasedEventBus.notify_subscribers(self.subscribers, notification.event_name, notification.args)
 end
 
 function KeyValueStoreBasedEventBus:update()
+	self:process_local_events()
 	self:process_notifications()
 	self:process_route_changes()
 	self.mailbox:process()
@@ -168,6 +193,9 @@ function MainKeyValueStoreBasedEventBus:new(mailbox, wait_for_routes)
 
 	---@type table<string, Observable>
 	self.local_subscribers = {}
+
+	---@type {event_name: string, args: table}[]
+	self.pending_local_events = {}
 
 	self.mailbox = mailbox
 	self.installed_initial_route_sources = {}
@@ -389,6 +417,24 @@ function MainKeyValueStoreBasedEventBus:publish(event_name, ...)
 	end
 end
 
+---Queues an event for the subscribers of this environment only. It is delivered on the next update.
+---@param event_name string
+---@param ... any
+function MainKeyValueStoreBasedEventBus:publish_local(event_name, ...)
+	table.insert(self.pending_local_events, { event_name = event_name, args = arg })
+end
+
+---@private
+function MainKeyValueStoreBasedEventBus:process_local_events()
+	-- Events published by listeners during delivery wait for the next update.
+	local events = self.pending_local_events
+	self.pending_local_events = {}
+
+	for _, event in ipairs(events) do
+		self:publish_to_local_subscribers(event.event_name, event.args)
+	end
+end
+
 ---@private
 function MainKeyValueStoreBasedEventBus:publish_to_local_subscribers(event_name, arg_table)
 	local subscribers = self.local_subscribers[event_name]
@@ -398,10 +444,11 @@ function MainKeyValueStoreBasedEventBus:publish_to_local_subscribers(event_name,
 	end
 
 	DebugMessage("Publishing %s to local subscribers", tostring(event_name))
-	subscribers:notify(unpack(arg_table))
+	KeyValueStoreBasedEventBus.notify_subscribers(self.local_subscribers, event_name, arg_table)
 end
 
 function MainKeyValueStoreBasedEventBus:update()
+	self:process_local_events()
 	self:process_subscriptions()
 	self:process_unsubscriptions()
 	self:process_route_sets()

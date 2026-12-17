@@ -18,7 +18,11 @@ local generic_plugin_update_cycle = callable {
             local can_update = self.allowed_to_update(target_cache, container)
     
             if can_update then
-                container.plugin:update()
+                if container.handler then
+                    container.handler(container.plugin)
+                else
+                    container.plugin:update()
+                end
             end
         end
     end
@@ -36,7 +40,11 @@ local galactic_plugin_update_cycle = callable {
                 local can_update = self.allowed_to_update(target_cache, container)
 
                 if can_update then
-                    container.plugin:update(planet)
+                    if container.handler then
+                        container.handler(container.plugin, planet)
+                    else
+                        container.plugin:update(planet)
+                    end
                 end
             end
         end

@@ -1,21 +1,35 @@
 require("deepcore/crossplot/crossplot")
 require("deepcore/std/PluginLoader")
 require("deepcore/std/callable")
+require("deepcore/std/plugintargets")
+require("deepcore/std/StoryFlagRouter")
 require("deepcore/galaxy/GalacticConquest")
 
 deepcore = {}
 
----@param config table Galactic DeepCore configuration, including optional required_initial_route_sources startup listener group names
+---@class DeepCoreConfig
+---@field plugin_folder string
+---@field plugins? string[] Defaults to InstalledPlugins
+---@field listeners? string[] Defaults to InstalledListeners when available
+---@field context? table
+---@field planet_factory? function
+---@field required_initial_route_sources? string[] Galactic startup listener groups
+
+---@param config DeepCoreConfig
 function deepcore:galactic(config)
     if not config.plugin_folder then
         error("Missing mandatory setting plugin_folder")
     end
 
     local context = config.context or {}
-    local plugin_loader = PluginLoader(context, config.plugin_folder)
+    local services = {story_flags = StoryFlagRouter()}
+    local plugin_loader = PluginLoader(context, config.plugin_folder, services)
     crossplot:galactic("galactic-core")
     context.galactic_conquest = GalacticConquest(config.planet_factory)
-    plugin_loader:load(config.plugins)
+    plugin_loader:load(config.plugins, config.listeners)
+    table.insert(plugin_loader:get_plugin_containers(), 1, {
+        target = PluginTargets.always(), plugin = services.story_flags
+    })
     -- Announce the complete listener list only after every plugin is loaded.
     crossplot:submit_initial_routes(config.required_initial_route_sources or {"galactic-core"})
 
@@ -31,14 +45,19 @@ function deepcore:galactic(config)
     }
 end
 
+---@param config DeepCoreConfig
 function deepcore:game_object(config)
     if not config.plugin_folder then
         error("Missing mandatory setting plugin_folder")
     end
 
-    local plugin_loader = PluginLoader(config.context, config.plugin_folder)
+    local services = {story_flags = StoryFlagRouter()}
+    local plugin_loader = PluginLoader(config.context, config.plugin_folder, services)
     crossplot:game_object()
-    plugin_loader:load(config.plugins)
+    plugin_loader:load(config.plugins, config.listeners)
+    table.insert(plugin_loader:get_plugin_containers(), 1, {
+        target = PluginTargets.always(), plugin = services.story_flags
+    })
 
     return {
         plugin_containers = plugin_loader:get_plugin_containers(),
@@ -50,14 +69,19 @@ function deepcore:game_object(config)
     }
 end
 
+---@param config DeepCoreConfig
 function deepcore:gamescoring(config)
     if not config.plugin_folder then
         error("Missing mandatory setting plugin_folder")
     end
 
-    local plugin_loader = PluginLoader(config.context, config.plugin_folder)
+    local services = {story_flags = StoryFlagRouter()}
+    local plugin_loader = PluginLoader(config.context, config.plugin_folder, services)
     crossplot:main()
-    plugin_loader:load(config.plugins)
+    plugin_loader:load(config.plugins, config.listeners)
+    table.insert(plugin_loader:get_plugin_containers(), 1, {
+        target = PluginTargets.always(), plugin = services.story_flags
+    })
 
     return {
         plugin_containers = plugin_loader:get_plugin_containers(),
