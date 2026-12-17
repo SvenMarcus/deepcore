@@ -7,7 +7,7 @@ require("deepcore/std/class")
 
 ---@class StoryFlagHandler
 ---@field instance table
----@field handler fun(instance: table)
+---@field handler fun(instance: table, flag: string)
 
 ---@class StoryFlagEntry
 ---@field player PlayerObject
@@ -52,7 +52,7 @@ end
 ---@param player? PlayerObject
 ---@param flag string
 ---@param instance table
----@param handler fun(instance: table)
+---@param handler fun(instance: table, flag: string)
 function StoryFlagRouter:subscribe(player, flag, instance, handler)
     local entry = self:watch(player, flag)
     table.insert(entry.handlers, {instance = instance, handler = handler})
@@ -66,7 +66,7 @@ function StoryFlagRouter:update()
     for _, entry in ipairs(self.flags) do
         if entry.active then
             for _, subscription in ipairs(entry.handlers) do
-                subscription.handler(subscription.instance)
+                subscription.handler(subscription.instance, entry.flag)
             end
         end
     end

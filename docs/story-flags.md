@@ -37,8 +37,10 @@ local definition = {
 return definition
 ```
 
-Handlers are methods on the returned instance and receive that instance as
-`self`. Omit `player` to use the local player. A listener needs no update target.
+Handlers are methods on the returned instance and receive the flag name after
+`self`. The same handler can be registered for multiple flags; it is called
+once for each active flag. Omit `player` to use the local player. A listener
+needs no update target.
 Flags are polled before handlers and plugin updates run; flags set by handlers or
 plugin updates are picked up in a later update. Do not rely on an order between
 different flags.

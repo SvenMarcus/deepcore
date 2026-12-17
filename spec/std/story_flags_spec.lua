@@ -228,6 +228,34 @@ describe("DeepCore story flags", function()
         assert.are.equal("listener", received)
     end)
 
+    it("passes each active flag name to a shared listener handler", function()
+        local received = {}
+        define("listener", {
+            story_flags = {
+                {flag = "FILTER_SHIPS", handler = "on_filter"},
+                {flag = "FILTER_HEROES", handler = "on_filter"}
+            },
+            init = function()
+                return {
+                    on_filter = function(self, flag)
+                        received[#received + 1] = flag
+                    end
+                }
+            end
+        })
+        local runtime = create_game_object({}, {"listener"})
+        set_flag(local_player, "FILTER_SHIPS")
+        set_flag(local_player, "FILTER_HEROES")
+
+        runtime:update()
+        assert.are.equal(2, #received)
+        table.sort(received)
+        assert.are.same({"FILTER_HEROES", "FILTER_SHIPS"}, received)
+
+        runtime:update()
+        assert.are.equal(2, #received)
+    end)
+
     it("runs story-flag listeners in gamescoring", function()
         local calls = 0
         define("listener", {
